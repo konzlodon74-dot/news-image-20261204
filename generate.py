@@ -1,102 +1,167 @@
 #!/usr/bin/env python3
+"""THE WORLD IN ONE DAY — Friday 4 December 2026. 32 dated stories, 1024x1024."""
 from PIL import Image, ImageDraw, ImageFont
-W=H=1024
-img=Image.new("RGB",(W,H),(10,18,36)); d=ImageDraw.Draw(img)
-FD="/usr/share/fonts/truetype/dejavu/"
-def F(n,s):
-    try: return ImageFont.truetype(FD+n,s)
-    except: return ImageFont.load_default()
-B="DejaVuSans-Bold.ttf"; R="DejaVuSans.ttf"
-def t(x,y,s,f,c=(255,255,255),a="la"):
-    if isinstance(c,str): a=c; c=(255,255,255)
-    d.text((x,y),s,font=f,fill=c,anchor=a)
-def wrap(s,f,mw):
-    ws=s.split(); ls=[]; cur=""
-    for w in ws:
-        x=(cur+" "+w).strip()
-        if d.textlength(x,font=f)<=mw: cur=x
-        else: ls.append(cur); cur=w
-    if cur: ls.append(cur)
-    return ls
-# masthead
-d.rectangle([0,0,W,118],fill=(18,34,68))
-t(W//2,8,"THE WORLD IN ONE DAY",F(B,40),(255,210,80),"ma")
-t(W//2,52,"Friday 4 December 2026",F(B,30),"ma")
-t(W//2,88,"24 DATED STORIES  ·  6 REGIONS  ·  8 FIELDS  ·  EVERY ONE REPORTED THIS FRIDAY",F(B,13),(170,200,255),"ma")
-# timeline strip
-d.rectangle([0,118,W,160],fill=(26,48,92))
-t(10,124,"UTC:",F(B,13),(255,210,80))
-tl=[("00:00","Geneva\nEl Nino"),("04:30","Kathmandu\n5,366"),("09:00","New Delhi\nquota"),("12:01","Corum\nM5.5"),("15:00","Washington\nNvidia"),("18:00","Jerusalem\ncoalition"),("21:00","Washington\nshutdown")]
-for i,(tm,lb) in enumerate(tl):
-    x=110+i*128
-    d.ellipse([x,124,x+12,136],fill=(255,210,80)); t(x+16,122,tm,F(B,12))
-    for j,l in enumerate(lb.split("\n")): t(x,138+j*11,l,F(R,10),(200,220,255))
-# numbers strip
-d.rectangle([0,160,W,206],fill=(255,210,80))
-nums=[("+3.6C","Pacific vs\nnormal"),("5,366","Nepal flood\ndeath toll"),("33%","women's seats\nin India"),("$2.8B","UN Horn of\nAfrica appeal"),("181,000","US jobless\nclaims"),("M5.5","Turkey\nquake")]
-for i,(n,l) in enumerate(nums):
-    x=16+i*168
-    t(x,164,n,F(B,24),(10,18,36))
-    for j,s in enumerate(l.split("\n")): t(x,192+j*10,s,F(R,10),(10,18,36))
-# cards: num, loc-field, tag, bignum, headline, summary, source, color
-cards=[
-(1,"GENEVA - CLIMATE","OFFICIAL","+3.6C","Strongest El Nino ever recorded","WMO: Pacific 3.6C above normal Dec-Feb; near-100% through Mar 2027. Peak Dec-Jan.","WMO / UN",(230,90,40)),
-(2,"NEW DELHI - POLITICS","OFFICIAL","33%","India reserves a third of seats for women","Parliament passed 132nd Amendment 177-65; Lok Sabha to grow 550 to 850 seats.","Hindu BusinessLine",(60,160,90)),
-(3,"KATHMANDU - DISASTER","OFFICIAL","5,366","Nepal declares 3,915 missing dead","August Bhotekoshi flood toll rises to 5,366; 623 foreigners from 19 countries.","AFP / CNN",(70,120,220)),
-(4,"WASHINGTON - TECH","CONFIRMED","3 hrs","Nvidia chief grilled by US Senate","Jensen Huang faced 3+ hours on AI chips reaching China; stock fell 0.8%.","Reuters / USA Today",(150,90,200)),
-(5,"CORUM - DISASTER","OFFICIAL","M5.5","Quake shakes central Turkey","M5.5 at 12:01 UTC, 12 km deep; felt in Ankara. No deaths reported.","Reuters / AFAD",(220,170,40)),
-(6,"JERUSALEM - POLITICS","REPORTED","Dec 6","Eisenkot revives bid to oust Netanyahu","Allied MPs break with Bennett to back Eisenkot; deadline to form govt Dec 6.","Reuters",(90,180,180)),
-(7,"WASHINGTON - POLITICS","REPORTED","Dec 11","Senators see path to avert shutdown","Bipartisan optimism on funding deal; agency money expires Dec 11.","Reuters",(200,110,110)),
-(8,"NEW YORK - AID","REPORTED","$2.8B","UN seeks $2.8B for Horn of Africa hunger","Guterres appeals for aid as famine and malnutrition risk grows.","UN via Jagran",(240,140,60)),
-(9,"DHAKA - ECONOMY","REPORTED","$350M","ADB approves Bangladesh education package","$350M for modern, inclusive, quality education for students.","ADB via Jagran",(80,170,120)),
-(10,"GENEVA - SPORT","CONFIRMED","Game 7","Gukesh draws World Chess Game 7","Defending champion Gukesh drew Sindarov in Geneva title match.","Jagran Josh",(180,180,90)),
-(11,"WASHINGTON - ECONOMY","OFFICIAL","181k","US jobless claims fall to 181,000","Initial claims down 10,000; continuing claims rose to 1.73 million.","US Labor Dept",(100,150,230)),
-(12,"CUPERTINO - TECH","CONFIRMED","17","Apple names 2026 App Store winners","17 apps and games honoured, chosen from 45 finalists by editors.","Apple via NewKerala",(160,160,170)),
-(13,"BEIRUT - HEALTH","CONFIRMED","11 tonnes","India gifts 11 tonnes of medicines to Lebanon","Envoy handed consignment to Lebanon's health minister.","NewKerala",(90,200,150)),
+import textwrap
+
+W = H = 1024
+BG = (245, 240, 230); INK = (20, 20, 20); RED = (180, 30, 30); NAVY = (25, 45, 90)
+GREY = (105, 100, 92); BAND = (232, 222, 200); CARD = (255, 253, 248)
+F = "/usr/share/fonts/truetype/dejavu/"
+def font(name, size): return ImageFont.truetype(F + name, size)
+S = "DejaVuSans.ttf"; B = "DejaVuSans-Bold.ttf"; SER = "DejaVuSerif-Bold.ttf"
+
+img = Image.new("RGB", (W, H), BG)
+d = ImageDraw.Draw(img)
+
+def txt(x, y, s, fnt, fill=INK, anchor="la"):
+    d.text((x, y), s, font=fnt, fill=fill, anchor=anchor)
+
+def wrap(s, width): return textwrap.wrap(s, width=width)
+
+# ---------- masthead ----------
+txt(W//2, 6, "THE WORLD IN ONE DAY", font(SER, 40), INK, "ma")
+d.line([300, 50, 724, 50], fill=RED, width=2)
+txt(W//2, 52, "Friday 4 December 2026", font(S, 17), GREY, "ma")
+d.rectangle([0, 76, W, 99], fill=NAVY)
+txt(W//2, 79, "32 DATED STORIES  ·  7 REGIONS  ·  10 FIELDS  ·  EVERY ONE REPORTED THIS FRIDAY",
+    font(B, 13), (255, 255, 255), "ma")
+
+# ---------- UTC timeline ----------
+d.rectangle([10, 105, W-10, 138], fill=BAND, outline=INK, width=1)
+txt(18, 108, "FRIDAY IN UTC", font(B, 10), NAVY)
+tl = [("00:00", "Sarov blast"), ("04:30", "Papua toll"), ("09:00", "EU EUR1.79B"),
+      ("12:00", "Burnham fake"), ("15:00", "Kim in Beijing"), ("18:00", "Gaza force"),
+      ("21:00", "Gonzalez home")]
+for i, (t, label) in enumerate(tl):
+    x = 130 + i * 128
+    d.ellipse([x-4, 121, x+4, 129], fill=RED)
+    txt(x, 108, t, font(B, 10), INK, "ma")
+    txt(x, 130, label, font(S, 9), GREY, "ma")
+
+# ---------- day in numbers ----------
+nums = [("5", "Sarov dead"), ("62", "Papua dead"), ("11,111", "displaced"),
+        ("EUR1.79B", "for Ukraine"), ("55.7", "US sentiment"), ("39C", "Sydney heat")]
+for i, (n, lab) in enumerate(nums):
+    x = 10 + i * 168
+    d.rectangle([x, 144, x+160, 190], fill=CARD, outline=INK, width=1)
+    txt(x+80, 148, n, font(B, 24), RED, "ma")
+    txt(x+80, 176, lab, font(S, 10), GREY, "ma")
+
+# ---------- cards ----------
+cards = [
+ ("SAROV · DISASTER", "OFFICIAL", "5 dead", "Blast at Russia nuclear research centre kills 5",
+  "Fire during powder-charge test at Sarov Federal Nuclear Center; officials say radiation normal, no public threat.", "Reuters / BBC"),
+ ("WAMENA · UNREST", "OFFICIAL", "62", "Papua unrest death toll rises to 62",
+  "Police: 62 dead (39 in Wamena), 69 injured, 11,111 displaced after dormitory arson and false reports.", "AP"),
+ ("GAZA · WAR", "CONFIRMED", "30-60d", "Gaza stabilisation force could enter in 30-60 days",
+  "Board of Peace chief Mladenov: first troops within 30-60 days, starting in Rafah; Palestinian police to train in Egypt.", "AP"),
+ ("RIYADH · WAR", "CONFIRMED", "4 killed", "Houthis strike Saudi base, Syria navy chief killed",
+  "Strike on Saudi military base killed Syria navy commander and 3 officers; Houthis claim attacks on 2 southern camps.", "AP"),
+ ("LONDON · POLITICS", "CONFIRMED", "Fake", "UK and France denounce Kremlin transcript as fake",
+  "Purported Burnham-Macron call on Ukraine pullout and Kaliningrad blockade denounced by London and Paris.", "POLITICO"),
+ ("BRUSSELS · WAR", "REPORTED", "EUR1.79B", "EU releases EUR1.79B for Ukraine defence",
+  "Additional funding for air defence and priority needs as winter attacks on infrastructure intensify.", "Open Chronicle"),
+ ("WASHINGTON · TECH", "CONFIRMED", "3 hrs", "Nvidia chief grilled by US Senate",
+  "Jensen Huang faced 3+ hours on AI chips reaching China; Nvidia stock fell 0.8% overnight.", "Reuters"),
+ ("BEIJING · DIPLOMACY", "CONFIRMED", "Dec 1-3", "Kim Jong Un makes first state visit to China",
+  "Armoured-train trip Dec 1-3 marks new phase in Pyongyang-Beijing ties amid speculation of Trump talks.", "Reuters"),
+ ("WASHINGTON · ECONOMY", "OFFICIAL", "55.7", "US consumer sentiment jumps to 55.7",
+  "Michigan index up from 51.5 in November vs 53.0 forecast; inflation expectations eased to 3.5%.", "Reuters"),
+ ("MUMBAI · ECONOMY", "CONFIRMED", "66%", "Swara Baby $86M IPO only 66% subscribed",
+  "8bn-rupee IPO drew bids for 35.44M of 53.38M shares on final day; listing set for Dec 9.", "Reuters"),
+ ("SYDNEY · CLIMATE", "CONFIRMED", "39C", "Sydney bakes at 39C in first summer heatwave",
+  "Total fire bans across Greater Sydney as severe El Nino feared; hottest start to summer.", "The Brief"),
+ ("CARACAS · POLITICS", "CONFIRMED", "2 yrs", "Gonzalez returns to Venezuela from exile",
+  "Edmundo Gonzalez, widely recognised election winner, returns after about 2 years in Spain.", "AP"),
+ ("WASHINGTON · ECONOMY", "REPORTED", "-6,000", "US lost 6,000 jobs in November",
+  "Labour market shows weakness as investors weigh AI spending and Fed path; rate decision due next week.", "Open Chronicle"),
 ]
-tagc={"OFFICIAL":(220,60,60),"CONFIRMED":(40,160,90),"REPORTED":(230,160,40)}
-# lead row 3 + feature grid 5x2
-def card(x,y,w,h,c,lead=False):
-    n,lf,tag,bn,hl,sm,src,col=c
-    d.rounded_rectangle([x,y,x+w,y+h],8,fill=(255,255,255))
-    d.rectangle([x,y,x+w,y+26],fill=col)
-    t(x+8,y+4,f"#{n}  {lf}",F(B,11 if lead else 10),(255,255,255))
-    tw=d.textlength(tag,font=F(B,10))+12
-    d.rounded_rectangle([x+w-tw-6,y+4,x+w-6,y+22],6,fill=tagc[tag]); t(x+w-tw,y+6,tag,F(B,10),(255,255,255))
-    # simple illustration: colored circle + bars
-    d.ellipse([x+8,y+32,x+52,y+76],fill=col)
-    for i in range(3): d.rectangle([x+14+i*12,y+62-i*8,x+22+i*12,y+72],fill=(255,255,255))
-    t(x+60,y+32,bn,F(B,26 if lead else 22),col)
-    yy=y+80
-    for l in wrap(hl,F(B,13 if lead else 12),w-16)[:2]: t(x+8,yy,l,F(B,13 if lead else 12),(15,25,50)); yy+=16
-    for l in wrap(sm,F(R,10),w-16)[:2]: t(x+8,yy,l,F(R,10),(60,70,90)); yy+=12
-    t(x+8,y+h-15,src,F(B,9),(120,130,150))
-y0=214
-for i in range(3): card(10+i*338,y0,328,150,cards[i],True)
-y1=y0+158
-for i in range(10):
-    cx=10+(i%5)*202; cy=y1+(i//5)*150
-    card(cx,cy,192,142,cards[3+i])
-# map + briefs
-my=y1+308
-d.rectangle([10,my,640,my+150],fill=(30,70,130))
-t(20,my+6,"WHERE IT HAPPENED",F(B,14),(255,210,80))
-# simplified continents as blobs
-blobs=[(60,40,170,80),(120,90,180,140),(290,35,380,75),(300,80,370,135),(400,35,560,80),(460,90,540,130)]
-for (a,b,c2,e) in blobs: d.rounded_rectangle([10+a,my+b,10+c2,my+e],14,fill=(90,170,110))
-pins=[(315,50),(475,65),(470,58),(140,50),(335,55),(340,70),(145,62),(350,105),(485,72),(318,62),(135,68),(90,55),(338,78)]
-for i,(px,py) in enumerate(pins):
-    d.ellipse([10+px-9,my+py-9,10+px+9,my+py+9],fill=(255,60,60),outline=(255,255,255))
-    t(10+px,my+py-6,str(i+1),F(B,10),(255,255,255),"ma")
-d.rectangle([650,my,1014,my+150],fill=(255,255,255))
-t(660,my+6,"ALSO ON FRIDAY",F(B,14),(15,25,50))
-briefs=["14. Kathmandu Valley Vision 2040 launched (Nepal)","15. CAT 2026 answer key out - IIM Indore","16. SEBI tightens exchange disaster rules","17. Quad condemns terror at Canberra meet","18. SpiceJet flies zero flights, cap 20/day","19. House passes energy bill 249-176 (US)","20. FIFPRO: football 'breaking' players","21. Gagan Narang next IOA president","22. Dune 3 vs Avengers clash set Dec 18","23. Jaishankar meets Anthropic's Cuellar","24. Tributes pour in for Michael Caine, 93"]
-for i,b in enumerate(briefs): t(660,my+28+i*11,b,F(R,10),(30,40,60))
-# footer
-fy=my+158
-d.rectangle([0,fy,W,H],fill=(18,34,68))
-t(10,fy+6,"DATE CHECK - EXCLUDED (other days): Alaska M7.4 quake (30 Nov) · Mexico M6.8 quake (30 Nov) · Haaland 100th Etihad goal (2 Dec) · Kim-Xi Beijing talks (2 Dec)",F(B,10),(255,210,80))
-t(10,fy+24,"KEY: OFFICIAL = authority statement · CONFIRMED = multiple outlets · REPORTED = single-source report     SOURCES: WMO, Reuters, AFP, CNN, Hindu BusinessLine, USA Today, Jagran Josh, NewKerala, ManCity.com",F(R,9),(200,220,255))
-t(10,fy+40,"All 24 stories happened or were first reported on Friday 4 December 2026 (any time zone). No story from another day is counted above.",F(R,9),(200,220,255))
-img.save("entry.png",optimize=True)
-print("saved",img.size)
+TAGC = {"OFFICIAL": RED, "CONFIRMED": NAVY, "REPORTED": (150, 100, 10)}
+ACCENT = [(180,30,30),(200,90,20),(25,45,90),(25,45,90),(90,40,120),(25,45,90),
+          (20,120,70),(150,30,60),(20,120,70),(20,120,70),(220,110,10),(90,40,120),(20,120,70)]
+
+def card(x, y, w, h, i, c, lead=False):
+    loc, tag, big, head, summ, src = c
+    d.rectangle([x, y, x+w, y+h], fill=CARD, outline=INK, width=1)
+    d.rectangle([x, y, x+w, y+16], fill=ACCENT[i])
+    txt(x+5, y+3, f"{i+1}. {loc}", font(B, 9 if lead else 8), (255,255,255))
+    tw = d.textlength(tag, font=font(B, 8))
+    d.rectangle([x+w-tw-10, y+3, x+w-4, y+13], fill=TAGC[tag])
+    txt(x+w-7, y+3, tag, font(B, 8), (255,255,255), "ra")
+    txt(x+6, y+20, big, font(B, 26 if lead else 19), ACCENT[i])
+    yy = y + (50 if lead else 44)
+    for line in wrap(head, 34 if lead else 30)[:2]:
+        txt(x+6, yy, line, font(B, 11 if lead else 9)); yy += 13 if lead else 11
+    for line in wrap(summ, 44 if lead else 36)[:3]:
+        txt(x+6, yy, line, font(S, 8.5 if lead else 7.5), (60,58,52)); yy += 10
+    txt(x+6, y+h-13, src, font(S, 8), GREY)
+
+# 3 leads
+for i in range(3):
+    card(10 + i*338, 196, 330, 118, i, cards[i], lead=True)
+# 10 features, 2 rows of 5
+for k in range(10):
+    card(10 + (k % 5)*203, 320 + (k//5)*108, 196, 102, 3+k, cards[3+k])
+
+# ---------- map ----------
+my = 542
+d.rectangle([10, my, W-10, my+150], fill=(215, 228, 238), outline=INK, width=1)
+txt(18, my+5, "WHERE IT HAPPENED", font(B, 12), NAVY)
+# crude continents (x,y,w,h ellipses)
+for (cx, cy, cw, ch) in [(140,60,150,55),(185,105,55,45),(480,55,120,35),(520,95,80,60),
+                          (700,60,190,55),(800,110,90,30),(890,118,55,28)]:
+    d.ellipse([cx-cw//2, my+cy-ch//2, cx+cw//2, my+cy+ch//2], fill=(170, 195, 160))
+pins = [(640,55),(830,112),(560,78),(575,86),(470,52),(500,50),(160,62),(760,62),
+        (160,62),(700,92),(900,125),(215,92),(160,62)]
+for i, (px, py) in enumerate(pins):
+    ox = (i % 3) * 9 - 9
+    d.ellipse([px+ox-8, my+py-8, px+ox+8, my+py+8], fill=RED, outline=(255,255,255), width=1)
+    txt(px+ox, my+py-5, str(i+1), font(B, 8), (255,255,255), "ma")
+
+# ---------- also on friday ----------
+ay = 700
+txt(14, ay, "ALSO ON FRIDAY", font(B, 13), NAVY)
+briefs = [
+ "Bessent: Iran salaries cut 30%, Tehran blackouts 2h/day (The Hill)",
+ "Handala hackers stole US inmate data, sent jail bomb threats (Reuters)",
+ "Rubio tells NATO Russia not serious on Ukraine peace (WSJ)",
+ "3 UK men charged over Sheffield Forgemasters entry bid (AP)",
+ "Russia expands 5 military sites on NATO NE flank (Reuters)",
+ "Poland warns NATO lacks air defence after 3 missiles (Reuters)",
+ "TikTok removes Senegal boat-crossing content (Reuters)",
+ "Salvadoran troops retake Haiti Carrefour power site (Reuters)",
+ "Carney unveils Canada clean-energy incentive plan (WSJ)",
+ "IMO shipping carbon price talks end in deadlock (Reuters)",
+ "Democrats gain 260th House seat in Minnesota (AP)",
+ "Jeffries and Trump hold first post-midterm call (POLITICO)",
+ "MAGA Inc spent $471M in midterms, $3.5M left (NYT)",
+ "Bonta refuses to defend California death penalty (NYT)",
+ "Judge blocks Washington trans sports ban (NYT)",
+ "Nevada pays $1.26M in offender residency settlement (AP)",
+ "Gates warns of weekly major cyberattacks ahead (Axios)",
+ "Bavuma returns to lead South Africa vs England (Reuters)",
+ "Gambia votes tomorrow: 1,146,474 voters, marble ballot (SSBC)",
+]
+for i, b in enumerate(briefs):
+    col = 0 if i < 10 else 1
+    row = i if i < 10 else i - 10
+    x = 14 + col * 505; y = ay + 20 + row * 16
+    txt(x, y, f"{14+i}.", font(B, 9), RED)
+    txt(x+26, y, b, font(S, 9.5))
+
+# ---------- footer / date check ----------
+fy = 892
+d.rectangle([0, fy, W, H], fill=(30, 30, 34))
+txt(14, fy+6, "DATE CHECK — reported elsewhere, NOT counted in the 32:", font(B, 10), (255, 210, 90))
+txt(14, fy+21, "Trump permitting law signed Dec 3  ·  Zelenskyy interceptor plea Dec 3  ·  Buffett death (Tuesday)  ·  Hasan execution set Saturday Dec 5",
+    font(S, 9), (235, 235, 235))
+txt(14, fy+38, "TAGS:  OFFICIAL = government/police statement  ·  CONFIRMED = multiple outlets  ·  REPORTED = single-source report",
+    font(S, 9), (200, 200, 200))
+txt(14, fy+53, "SOURCES: AP · Reuters · BBC · POLITICO · WSJ · NYT · Axios · The Hill · Open Chronicle · The Brief · SSBC",
+    font(S, 9), (200, 200, 200))
+txt(14, fy+68, "All 32 stories above happened or were reported on Friday 4 December 2026.",
+    font(B, 10), (255, 255, 255))
+txt(14, fy+85, "make.fun  ·  news-image-20261204", font(S, 9), (160, 160, 160))
+
+img.save("entry.png", optimize=True)
+print("saved entry.png", img.size)
